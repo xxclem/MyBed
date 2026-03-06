@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>口嗨存档处</title>
+    <style>
+        :root { --main-color: #6a89cc; --bg-color: #f1f2f6; --text-color: #2f3542; }
+        body { font-family: -apple-system, "Helvetica Neue", sans-serif; background: var(--bg-color); color: var(--text-color); display: flex; flex-direction: column; align-items: center; padding: 20px; margin: 0; }
+        
+        /* 全局卡片宽度锁定 */
+        .card { 
+            width: 95%; 
+            max-width: 500px; 
+            background: white; 
+            border-radius: 12px; 
+            padding: 20px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05); 
+            margin-bottom: 20px; 
+            box-sizing: border-box;
+            word-wrap: break-word; /* 现代换行属性 */
+        }
+        
+        h1 { font-size: 1.5rem; margin: 20px 0; color: var(--main-color); text-align: center; }
+        
+        /* 输入区 */
+        textarea { 
+            width: 100%; height: 120px; border: 1px solid #ddd; border-radius: 8px; padding: 10px; 
+            resize: none; box-sizing: border-box; font-size: 14px; outline: none;
+            overflow-y: auto; word-break: break-all;
+        }
+        .btn-row { display: flex; justify-content: flex-end; margin-top: 10px; }
+        button { background: var(--main-color); color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; transition: 0.2s; white-space: nowrap; }
+        button:hover { opacity: 0.8; }
+
+        /* 抽取区 */
+        .draw-box { 
+            height: 150px; border: 2px dashed #dcdde1; border-radius: 8px; 
+            display: flex; flex-direction: column; padding: 15px; position: relative; background: #fafafa;
+        }
+        #drawResult { 
+            font-size: 14px; line-height: 1.6; overflow-y: auto; 
+            word-break: break-all; white-space: pre-wrap; flex-grow: 1;
+        }
+        .copy-btn { position: absolute; bottom: 8px; right: 8px; font-size: 11px; background: #eee; color: #666; padding: 3px 8px; border-radius: 4px; border:none; }
+
+        /* 列表页头部控制 */
+        .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 10px; }
+        .list-btns { display: flex; gap: 5px; }
+        .list-btns button { font-size: 11px; padding: 5px 8px; background: #747d8c; }
+        
+        /* 列表条目样式 - 重点优化区 */
+        .idea-item { 
+            border-bottom: 1px solid #f1f2f6; padding: 15px 0; position: relative; 
+            width: 100%; box-sizing: border-box; clear: both;
+        }
+        .item-main { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+        
+        .first-line { 
+            font-weight: 500; font-size: 14px;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; 
+            flex-grow: 1; margin-right: 10px; color: #2f3542;
+        }
+
+        /* 全文展示区 - 强制换行并锁定宽度 */
+        .full-text { 
+            font-size: 14px; margin-top: 10px; display: none; 
+            white-space: pre-wrap; word-break: break-all; 
+            color: #57606f; background: #f8f9fa; padding: 12px;
+            border-radius: 8px; line-height: 1.6;
+            width: 100%; box-sizing: border-box;
+        }
+        
+        .toggle-btn { font-size: 12px; color: var(--main-color); cursor: pointer; flex-shrink: 0; font-weight: bold; }
+        .del-mark { color: #ff4757; cursor: pointer; margin-right: 10px; font-weight: bold; flex-shrink: 0; }
+        
+        #allIdeasPage { display: none; width: 100%; display: flex; flex-direction: column; align-items: center; }
+    </style>
+</head>
+<body>
+
+    <h1>口嗨存档处</h1>
+
+    <div id="mainPage" class="card">
+        <textarea id="ideaInput" placeholder="在此输入脑洞..."></textarea>
+        <div class="btn-row"><button onclick="saveIdea()">确认保存</button></div>
+        
+        <div style="margin: 25px 0;">
+            <div class="draw-box">
+                <div id="drawResult">点击下方按钮抽取一个脑洞</div>
+                <button class="copy-btn" id="copyBtn" style="display:none" onclick="copyResult()">复制内容</button>
+            </div>
+            <div class="btn-row" style="justify-content: center; margin-top: 15px;">
+                <button onclick="drawIdea()" style="background: #2ed573; width: 100%; height: 45px; font-size: 16px;">🎲 抽取今日脑洞</button>
+            </div>
+        </div>
+
+        <div style="text-align: center; cursor: pointer; color: #747d8c; font-size: 14px; padding-top: 10px; border-top: 1px solid #eee;" onclick="showPage('all')">
+            📂 查看所有脑洞（共 <span id="count">0</span> 条）
+        </div>
+    </div>
+
+    <div id="allIdeasPage" style="display:none;">
+        <div class="card">
+            <div class="list-header">
+                <span onclick="showPage('main')" style="cursor:pointer; color: var(--main-color); font-weight: bold;">← 返回</span>
+                <div class="list-btns">
+                    <button onclick="toggleSort()" id="sortBtn">排序: 最新</button>
+                    <button onclick="toggleDeleteMode()" id="delModeBtn" style="background: #ff4757;">删除模式</button>
+                    <button onclick="exportTxt()" style="background: #2f3542;">导出 TXT</button>
+                </div>
+            </div>
+            <div id="fullList"></div>
+        </div>
+    </div>
+
+<script>
+    let ideas = JSON.parse(localStorage.getItem('fandom_mouth_wash') || '[]');
+    let isNewestFirst = true;
+    let isDeleteMode = false;
+
+    function updateCount() {
+        document.getElementById('count').innerText = ideas.length;
+    }
+
+    function saveIdea() {
+        const text = document.getElementById('ideaInput').value.trim();
+        if(!text) return;
+        ideas.push({ content: text, time: Date.now() });
+        localStorage.setItem('fandom_mouth_wash', JSON.stringify(ideas));
+        document.getElementById('ideaInput').value = '';
+        updateCount();
+        alert('已成功存入粮仓！');
+    }
+
+    function drawIdea() {
+        if(ideas.length === 0) return alert("粮仓是空的...");
+        const randomItem = ideas[Math.floor(Math.random() * ideas.length)];
+        document.getElementById('drawResult').innerText = randomItem.content;
+        document.getElementById('copyBtn').style.display = 'block';
+    }
+
+    function copyResult() {
+        const text = document.getElementById('drawResult').innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.getElementById('copyBtn');
+            btn.innerText = "已复制！";
+            setTimeout(() => btn.innerText = "复制内容", 1500);
+        });
+    }
+
+    function showPage(page) {
+        if(page === 'all') {
+            document.getElementById('mainPage').style.display = 'none';
+            document.getElementById('allIdeasPage').style.display = 'flex';
+            renderList();
+        } else {
+            document.getElementById('mainPage').style.display = 'block';
+            document.getElementById('allIdeasPage').style.display = 'none';
+            isDeleteMode = false;
+        }
+    }
+
+    function renderList() {
+        const listDiv = document.getElementById('fullList');
+        let displayList = ideas.map((item, index) => ({...item, originalIndex: index}));
+        if(isNewestFirst) displayList.reverse();
+
+        listDiv.innerHTML = displayList.map((item) => {
+            const firstLine = item.content.split('\n')[0];
+            return `
+                <div class="idea-item" style="opacity: ${isDeleteMode ? '0.6' : '1'}">
+                    <div class="item-main">
+                        ${isDeleteMode ? `<span class="del-mark" onclick="deleteSingle(${item.originalIndex})">❌</span>` : ''}
+                        <div class="first-line">${firstLine || '(空行)'}</div>
+                        <span class="toggle-btn" onclick="toggleExpand(this)">展开</span>
+                    </div>
+                    <div class="full-text">${item.content}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function toggleExpand(btn) {
+        const fullText = btn.parentElement.nextElementSibling;
+        if(fullText.style.display === 'block') {
+            fullText.style.display = 'none';
+            btn.innerText = '展开';
+        } else {
+            fullText.style.display = 'block';
+            btn.innerText = '收起';
+        }
+    }
+
+    function toggleSort() {
+        isNewestFirst = !isNewestFirst;
+        document.getElementById('sortBtn').innerText = `排序: ${isNewestFirst ? '最新' : '最旧'}`;
+        renderList();
+    }
+
+    function toggleDeleteMode() {
+        isDeleteMode = !isDeleteMode;
+        document.getElementById('delModeBtn').innerText = isDeleteMode ? "退出删除" : "删除模式";
+        renderList();
+    }
+
+    function deleteSingle(index) {
+        if(confirm("确认删除这个词条吗？")) {
+            ideas.splice(index, 1);
+            localStorage.setItem('fandom_mouth_wash', JSON.stringify(ideas));
+            renderList();
+            updateCount();
+        }
+    }
+
+    function exportTxt() {
+        if(ideas.length === 0) return alert("粮仓是空的~");
+        const content = ideas.map(i => i.content).join('\n\n');
+        const blob = new Blob([content], { type: "text/plain" });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `脑洞备份.txt`;
+        a.click();
+    }
+
+    updateCount();
+</script>
+
+</body>
+</html>
